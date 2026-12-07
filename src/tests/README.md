@@ -52,6 +52,47 @@ only consecutive values into ranges, update the version and copyright notice,
 and compare the expanded ranges with the published entries. Re-run the terminal
 and end-to-end regression tests.
 
+### Emoji width validation and microbenchmark
+
+The focused test covers two narrow eligible bases, an already-wide base,
+unsupported and text selectors, an intervening mark, the right edge, no-wrap
+mode, and an incremental server-to-client display update. A separate
+emulator/display probe also compared server and client screen contents and
+cursor positions after a split selector at the last and penultimate columns,
+bottom-row scrolling, no-wrap, insertion, and overwriting. These probes do not
+replace testing an actual terminal. Expanding the table and comparing it with
+the Unicode 17.0 source found all 371 emoji-style bases, with no extras.
+
+`emoji-variation-benchmark.cc` is a manual microbenchmark, not a network
+benchmark. It feeds one million frames through the parser and emulator, calls
+`Display::new_frame` for each changed frame, then calls it again with an
+unchanged framebuffer. It reports elapsed wall time and emitted display bytes.
+Build it against each already-built revision, using that revision's headers and
+libraries; for an in-tree build, run from its root:
+
+```sh
+c++ -std=gnu++17 -O2 -I. /path/to/emoji-variation-benchmark.cc \
+  src/terminal/libmoshterminal.a src/util/libmoshutil.a -ltinfo -o /tmp/opencode/mosh-bench
+LC_ALL=en_US.UTF-8 /tmp/opencode/mosh-bench ordinary
+LC_ALL=en_US.UTF-8 /tmp/opencode/mosh-bench emoji
+```
+
+On one machine, baseline `decd9b7` and updated `c997825`, both built with
+`-O2`, respectively took 4.235 and 4.227 seconds for ordinary text, and 2.014
+and 1.971 seconds for emoji-heavy text. Ordinary changed-frame output was
+47,497,326 bytes for both. Emoji changed-frame output was 15,510,152 and
+16,258,724 bytes respectively; the width change alters the rendered screen and
+the frames are not equivalent. Unchanged frames emitted zero bytes for both
+workloads and revisions. These are single runs, not statistically rigorous
+performance results. They do not measure network traffic, end-to-end latency,
+or redraws in Kitty.
+
+The reported Kitty/tmux interactive workflow was not tested: Kitty was not
+available in this environment. The supplied build script was not run because
+its existing build directory would be recursively deleted. The validation build
+used a separate worktree instead; matching updated client and server binaries
+are needed for deployment.
+
 ## e2e-test framework
 
 There are four essential parts to the framework:
