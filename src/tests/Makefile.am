@@ -2,6 +2,7 @@ EXTRA_DIST = \
 	hold-stdin print-exitstatus \
 	e2e-test e2e-test-server \
 	e2e-test-subrs \
+	emoji-variation-benchmark.cc \
 	mosh-client mosh-server \
 	local.test \
 	$(displaytests) \
