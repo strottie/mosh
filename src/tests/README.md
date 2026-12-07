@@ -25,6 +25,28 @@ tmux's `capture-pane` command to get a dump of the terminal screen
 that mosh-client has drawn, neatly getting around Mosh's somewhat
 non-deterministic display redraw.
 
+## emoji-variation-width
+
+This expected-failure test sends an arrow or heart followed by U+FE0F and
+`X` to the terminal emulator, then queries the cursor position. It expects
+column 4: two cells for the emoji sequence and one for `X`. It requires a
+UTF-8 locale in which the two bases are narrow and U+FE0F is zero-width;
+otherwise it skips. From `src/tests`, run:
+
+```sh
+LC_ALL=en_US.UTF-8 make check TESTS=emoji-variation-width
+```
+
+Remove it from `XFAIL_TESTS` when the width fix lands.
+
+On the baseline, both queries report column 3, confirming a Mosh emulator
+width mismatch. A direct-versus-Mosh capture experiment using tmux 3.5a
+passed for these sequences, so capture alone did not expose the mismatch
+in that environment. This focused test does not exercise client/server
+transport, tmux redraw, Kitty, or the reported interactive workflow.
+
+## e2e-test framework
+
 There are four essential parts to the framework:
 
 * your test script
