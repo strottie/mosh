@@ -27,6 +27,7 @@ displaytests = \
 	emulation-multiline-scroll.test \
 	emulation-scroll.test \
 	emulation-wrap-across-frames.test \
+	emoji-variation-e2e.test \
 	network-no-diff.test \
 	prediction-unicode.test \
 	pty-deadlock.test \
@@ -43,8 +44,7 @@ check_PROGRAMS = ocb-aes encrypt-decrypt base64 nonce-incr inpty is-utf8-locale 
 TESTS = ocb-aes encrypt-decrypt base64 nonce-incr emoji-variation-width local.test $(displaytests)
 XFAIL_TESTS = \
 	e2e-failure.test \
-	emulation-attributes-256color8.test \
-	emoji-variation-width
+	emulation-attributes-256color8.test
 
 base64_vector.cc: $(srcdir)/genbase64.pl
 	$(AM_V_GEN)echo '#include "base64_vector.h"' > base64_vector.cc || rm base64_vector.cc

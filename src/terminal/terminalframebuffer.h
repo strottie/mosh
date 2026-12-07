@@ -156,6 +156,14 @@ public:
   std::string debug_contents( void ) const;
 
   bool empty( void ) const { return contents.empty(); }
+  /* Return the sole character only, not a base followed by other marks. */
+  wchar_t single_character() const
+  {
+    wchar_t ch = 0;
+    mbstate_t state = mbstate_t();
+    const size_t n = mbrtowc( &ch, contents.data(), contents.size(), &state );
+    return n == contents.size() ? ch : 0;
+  }
   /* 32 seems like a reasonable limit on combining characters */
   bool full( void ) const { return contents.size() >= 32; }
   void clear( void ) { contents.clear(); }
@@ -341,6 +349,13 @@ public:
 
   void move_row( int N, bool relative = false );
   void move_col( int N, bool relative = false, bool implicit = false );
+  void extend_combining_width()
+  {
+    const int col = combining_char_col, row = combining_char_row;
+    move_col( 1, true, true );
+    combining_char_col = col;
+    combining_char_row = row;
+  }
 
   int get_cursor_col( void ) const { return cursor_col; }
   int get_cursor_row( void ) const { return cursor_row; }

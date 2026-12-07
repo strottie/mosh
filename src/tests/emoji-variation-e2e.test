@@ -1,0 +1,20 @@
+#!/bin/sh
+
+. "$(dirname "$0")/e2e-test-subrs"
+PATH=$PATH:.:$srcdir
+if [ $# -eq 0 ]; then
+    e2e-test "$0" baseline direct verify
+    exit
+fi
+
+case $1 in
+    baseline|direct)
+        printf '\033[H\033[JBefore '
+        printf '\342\236\241'
+        sleepf
+        printf '\357\270\217 after\n'
+        printf 'Heart \342\235\244\357\270\217 end\n'
+        sleepf
+        ;;
+    *) fail "unknown test argument %s\n" "$1";;
+esac

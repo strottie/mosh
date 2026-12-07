@@ -38,6 +38,7 @@
 #include <unistd.h>
 
 #include "src/terminal/terminal.h"
+#include "src/terminal/emoji-variation.h"
 
 using namespace Terminal;
 
@@ -120,6 +121,54 @@ void Emulator::print( const Parser::Print* act )
       Cell* combining_cell = fb.get_combining_cell(); /* can be null if we were resized */
       if ( combining_cell == NULL ) {                 /* character is now offscreen */
         break;
+      }
+
+      if ( ch == L'\ufe0f' && !combining_cell->get_wide() && !combining_cell->get_fallback()
+           && !combining_cell->full() && emoji_variation_base( combining_cell->single_character() )
+           && ( !fb.ds.auto_wrap_mode || fb.ds.get_width() == 1 ) && fb.ds.next_print_will_wrap
+           && fb.ds.get_combining_char_row() == fb.ds.get_cursor_row()
+           && fb.ds.get_combining_char_col() == fb.ds.get_cursor_col() ) {
+        combining_cell->set_wide( true );
+      }
+
+      if ( ch == L'\ufe0f' && !combining_cell->get_wide() && !combining_cell->get_fallback()
+           && !combining_cell->full() && emoji_variation_base( combining_cell->single_character() )
+           && fb.ds.auto_wrap_mode && fb.ds.next_print_will_wrap && fb.ds.get_width() > 1
+           && fb.ds.get_combining_char_row() == fb.ds.get_cursor_row()
+           && fb.ds.get_combining_char_col() == fb.ds.get_cursor_col() ) {
+        Cell saved = *combining_cell;
+        fb.reset_cell( combining_cell );
+        fb.get_mutable_row( -1 )->set_wrap( false );
+        fb.ds.move_col( 0 );
+        fb.move_rows_autoscroll( 1 );
+        if ( fb.ds.insert_mode ) {
+          fb.insert_cell( fb.ds.get_cursor_row(), 0 );
+          fb.insert_cell( fb.ds.get_cursor_row(), 0 );
+        }
+        Cell* target = fb.get_mutable_cell();
+        *target = saved;
+        target->set_wrap( false );
+        target->set_wide( true );
+        target->append( ch );
+        fb.reset_cell( fb.get_mutable_cell( fb.ds.get_cursor_row(), 1 ) );
+        fb.ds.move_col( 2, true, true );
+        break;
+      }
+
+      if ( ch == L'\ufe0f' && !combining_cell->get_wide() && !combining_cell->get_fallback()
+           && !combining_cell->full() && emoji_variation_base( combining_cell->single_character() )
+           && fb.ds.get_combining_char_row() == fb.ds.get_cursor_row()
+           && fb.ds.get_combining_char_col() + 1 == fb.ds.get_cursor_col()
+           && !fb.ds.next_print_will_wrap ) {
+        const int row = fb.ds.get_cursor_row(), col = fb.ds.get_cursor_col();
+        if ( fb.ds.insert_mode ) {
+          fb.insert_cell( row, col );
+          combining_cell = fb.get_combining_cell();
+        } else {
+          fb.reset_cell( fb.get_mutable_cell( row, col ) );
+        }
+        combining_cell->set_wide( true );
+        fb.ds.extend_combining_width();
       }
 
       if ( combining_cell->empty() ) {

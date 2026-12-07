@@ -27,7 +27,7 @@ non-deterministic display redraw.
 
 ## emoji-variation-width
 
-This expected-failure test sends an arrow or heart followed by U+FE0F and
+This test sends an arrow or heart followed by U+FE0F and
 `X` to the terminal emulator, then queries the cursor position. It expects
 column 4: two cells for the emoji sequence and one for `X`. It requires a
 UTF-8 locale in which the two bases are narrow and U+FE0F is zero-width;
@@ -37,13 +37,20 @@ otherwise it skips. From `src/tests`, run:
 LC_ALL=en_US.UTF-8 make check TESTS=emoji-variation-width
 ```
 
-Remove it from `XFAIL_TESTS` when the width fix lands.
-
 On the baseline, both queries report column 3, confirming a Mosh emulator
 width mismatch. A direct-versus-Mosh capture experiment using tmux 3.5a
 passed for these sequences, so capture alone did not expose the mismatch
 in that environment. This focused test does not exercise client/server
 transport, tmux redraw, Kitty, or the reported interactive workflow.
+
+The eligible bases in `src/terminal/emoji-variation.h` come from Unicode
+17.0's `emoji-variation-sequences.txt`:
+<https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-variation-sequences.txt>.
+The Unicode license is in `src/terminal/UNICODE-LICENSE`. To update the table,
+select entries marked `FE0F ; emoji style`, sort their base code points, merge
+only consecutive values into ranges, update the version and copyright notice,
+and compare the expanded ranges with the published entries. Re-run the terminal
+and end-to-end regression tests.
 
 ## e2e-test framework
 
