@@ -134,6 +134,11 @@ std::string Display::new_frame( bool initialized, const Framebuffer& last, const
   } else {
     frame.cursor_x = frame.last_frame.ds.get_cursor_col();
     frame.cursor_y = frame.last_frame.ds.get_cursor_row();
+    /* At the right margin the terminal may also have a pending wrap.
+       Force the first move to clear it, including on one-column screens. */
+    if ( frame.cursor_x == f.ds.get_width() - 1 && !( f == frame.last_frame ) ) {
+      frame.cursor_x = frame.cursor_y = -1;
+    }
     frame.current_rendition = frame.last_frame.ds.get_renditions();
     frame.current_hyperlink = frame.last_frame.ds.get_hyperlink();
   }
@@ -423,11 +428,24 @@ bool Display::put_row( bool initialized,
     frame.append_silent_move( frame_y, frame_x );
     frame.update_rendition( cell.get_renditions() );
     frame.update_hyperlink( cell.get_hyperlink() );
+    /* A wide cell can be clipped at the right edge when the application
+       disabled autowrap. Draw it without wrapping even though the display
+       terminal normally remains in autowrap mode. */
+    const bool clipped_wide = cell_width == 2 && frame_x + cell_width > row_width;
+    if ( clipped_wide ) {
+      frame.append( "\033[?7l" );
+    }
     frame.append_cell( cell );
+    if ( clipped_wide ) {
+      frame.append( "\033[?7h" );
+    }
     frame_x += cell_width;
     frame.cursor_x += cell_width;
     if ( frame_x >= row_width ) {
       wrote_last_cell = true;
+      /* The physical cursor is clamped at the edge, possibly with a
+         pending wrap. Do not use relative moves from a virtual column. */
+      frame.cursor_x = frame.cursor_y = -1;
     }
   }
 
@@ -458,13 +476,13 @@ bool Display::put_row( bool initialized,
   if ( wrap_this ) {
     /* Update our cursor, and ask for wrap on the next row. */
     frame.cursor_x = 0;
-    frame.cursor_y++;
+    frame.cursor_y = frame_y + 1;
     return true;
   }
   /* Resort to CR/LF and update our cursor. */
   frame.append( "\r\n" );
   frame.cursor_x = 0;
-  frame.cursor_y++;
+  frame.cursor_y = frame_y + 1;
   return false;
 }
 

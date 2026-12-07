@@ -75,7 +75,7 @@ is_utf8_locale_CPPFLAGS = -I$(srcdir)/../util
 is_utf8_locale_LDADD = ../util/libmoshutil.a $(LIBUTIL)
 
 emoji_variation_width_SOURCES = emoji-variation-width.cc
-emoji_variation_width_LDADD = ../terminal/libmoshterminal.a ../util/libmoshutil.a $(TINFO_LIBS)
+emoji_variation_width_LDADD = ../statesync/libmoshstatesync.a ../terminal/libmoshterminal.a ../protobufs/libmoshprotos.a ../util/libmoshutil.a $(protobuf_LIBS) $(TINFO_LIBS)
 
 clean-local: clean-local-check
 .PHONY: clean-local-check

@@ -40,8 +40,11 @@ LC_ALL=en_US.UTF-8 make check TESTS=emoji-variation-width
 On the baseline, both queries report column 3, confirming a Mosh emulator
 width mismatch. A direct-versus-Mosh capture experiment using tmux 3.5a
 passed for these sequences, so capture alone did not expose the mismatch
-in that environment. This focused test does not exercise client/server
-transport, tmux redraw, Kitty, or the reported interactive workflow.
+in that environment. The focused test also applies serialized state-sync
+updates to a client emulator and compares the screen and cursor after
+right-edge drawing, cursor movement, overwriting, and repeated updates,
+including a one-column screen. It checks full display repaints as well.
+It does not exercise the network, Kitty, or the reported interactive workflow.
 
 The eligible bases in `src/terminal/emoji-variation.h` come from Unicode
 17.0's `emoji-variation-sequences.txt`:

@@ -10,6 +10,7 @@
 
 #include "src/terminal/parser.h"
 #include "src/terminal/terminal.h"
+#include "src/statesync/completeterminal.h"
 
 static void feed( Terminal::Emulator& terminal, Parser::UTF8Parser& parser, const std::string& input )
 {
@@ -71,14 +72,91 @@ static bool check_incremental_redraw()
 
 static bool check_no_wrap_edge()
 {
-  Terminal::Emulator terminal( 80, 24 );
-  Parser::UTF8Parser parser;
-  feed( terminal, parser, "\033[?7l\033[80G\xe2\x9e\xa1\xef\xb8\x8f" );
-  if ( !terminal.get_fb().get_cell( 0, 79 )->get_wide() ) {
-    std::fprintf( stderr, "no-wrap right-edge emoji was not wide\n" );
-    return false;
+  bool ok = true;
+  for ( int width : { 80, 1 } ) {
+    Terminal::Emulator server( width, 3 ), client( width, 3 );
+    Parser::UTF8Parser server_parser, client_parser;
+    Terminal::Display display( false );
+    Terminal::Framebuffer previous = server.get_fb();
+    feed( server, server_parser, "\033[?7l\033[999G\xe2\x9e\xa1\xef\xb8\x8f" );
+    feed( client, client_parser, display.new_frame( true, previous, server.get_fb() ) );
+    for ( int row = 0; row < 3; ++row ) {
+      for ( int col = 0; col < width; ++col ) {
+        const Terminal::Cell* s = server.get_fb().get_cell( row, col );
+        const Terminal::Cell* c = client.get_fb().get_cell( row, col );
+        std::string sg, cg;
+        s->print_grapheme( sg );
+        c->print_grapheme( cg );
+        if ( sg != cg || s->get_wide() != c->get_wide() ) {
+          std::fprintf( stderr, "no-wrap width %d: framebuffer diverged at %d,%d\n", width, row, col );
+          ok = false;
+        }
+      }
+    }
   }
-  return true;
+  return ok;
+}
+
+static bool same_screen( const char* name, const Terminal::Framebuffer& server, const Terminal::Framebuffer& client )
+{
+  bool ok = true;
+  for ( int row = 0; row < server.ds.get_height(); ++row ) {
+    for ( int col = 0; col < server.ds.get_width(); ++col ) {
+      const Terminal::Cell* s = server.get_cell( row, col );
+      const Terminal::Cell* c = client.get_cell( row, col );
+      std::string sg, cg;
+      s->print_grapheme( sg );
+      c->print_grapheme( cg );
+      if ( sg != cg || s->get_wide() != c->get_wide() ) {
+        std::fprintf( stderr, "%s: screen differs at %d,%d\n", name, row, col );
+        ok = false;
+      }
+    }
+  }
+  if ( server.ds.get_cursor_row() != client.ds.get_cursor_row()
+       || server.ds.get_cursor_col() != client.ds.get_cursor_col() ) {
+    std::fprintf( stderr, "%s: cursor differs: %d,%d vs %d,%d\n", name,
+                  server.ds.get_cursor_row(), server.ds.get_cursor_col(),
+                  client.ds.get_cursor_row(), client.ds.get_cursor_col() );
+    ok = false;
+  }
+  return ok;
+}
+
+static bool check_transport( int width )
+{
+  Terminal::Complete server( width, 3 ), client( width, 3 );
+  Terminal::Display display( false );
+  bool ok = true;
+  const std::string updates[] = {
+    "\033[?7l\033[3;999H\xe2\x9e\xa1", "\xef\xb8\x8f",
+    "\033[1;1H", "\033[3;999HZ", "\033[3;999H\xe2\x9e\xa1\xef\xb8\x8f",
+    "\033[?7h\033[1;999H\xe2\x9e\xa1\xef\xb8\x8f", "\033[2;1HX"
+  };
+  for ( const auto& input : updates ) {
+    Terminal::Complete previous = server;
+    server.act( input );
+    const std::string diff = server.diff_from( previous );
+    client.apply_string( diff );
+    const bool matched = same_screen( width == 1 ? "transport width 1" : "transport width 80",
+                                      server.get_fb(), client.get_fb() );
+    if ( !matched ) {
+      std::fprintf( stderr, "update %zu\n", &input - updates );
+    }
+    ok = matched && ok;
+    previous = server;
+    client.apply_string( server.diff_from( previous ) );
+    ok = same_screen( "repeated transport redraw", server.get_fb(), client.get_fb() ) && ok;
+    if ( !display.new_frame( true, server.get_fb(), server.get_fb() ).empty() ) {
+      std::fprintf( stderr, "unchanged display emitted another redraw\n" );
+      ok = false;
+    }
+    Terminal::Emulator repaint( width, 3 );
+    Parser::UTF8Parser repaint_parser;
+    feed( repaint, repaint_parser, display.new_frame( false, server.get_fb(), server.get_fb() ) );
+    ok = same_screen( "full repaint", server.get_fb(), repaint.get_fb() ) && ok;
+  }
+  return ok;
 }
 
 int main()
@@ -102,6 +180,9 @@ int main()
                     || check_sequence( "already wide watch", "\xe2\x8c\x9a\xef\xb8\x8f" );
   const bool redraw = check_incremental_redraw();
   const bool no_wrap = check_no_wrap_edge();
+  const bool transport80 = check_transport( 80 );
+  const bool transport1 = check_transport( 1 );
   return arrow && heart && edge && penultimate && unsupported && text && interrupted && wide && redraw && no_wrap
+         && transport80 && transport1
            ? 0 : 1;
 }
