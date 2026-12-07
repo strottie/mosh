@@ -63,6 +63,11 @@ bottom-row scrolling, no-wrap, insertion, and overwriting. These probes do not
 replace testing an actual terminal. Expanding the table and comparing it with
 the Unicode 17.0 source found all 371 emoji-style bases, with no extras.
 
+With `LC_ALL=en_US.UTF-8` and tmux 3.5a, an in-tree `make check` on
+`c997825` completed with 32 passes and two expected failures. This included
+the emoji end-to-end capture, the split-frame wrap regression, and the
+network-no-diff test. Test stderr contained no round-trip mismatch warnings.
+
 `emoji-variation-benchmark.cc` is a manual microbenchmark, not a network
 benchmark. It feeds one million frames through the parser and emulator, calls
 `Display::new_frame` for each changed frame, then calls it again with an
